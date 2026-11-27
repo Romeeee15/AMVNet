@@ -10,7 +10,7 @@ Official PyTorch implementation of **AMVNet** (*Asymmetric Multi-modal Volumetri
   <img src="assets/AMVNet_architecture.png" alt="AMVNet Overall Architecture" width="95%" />
 </p>
 
-*Figure: Overview of the Asymmetric Multi-modal Volumetric Network (**AMVNet**), comprising the Slice-Group Compression Block (**SGCB**), the Asymmetric Spatial Fusion Block (**ASFB**), and volume-level **Gated MIL Pooling**. A high-resolution vector PDF is also provided in [AMVNet.pdf](AMVNet.pdf).*
+*Figure: Overview of the Asymmetric Multi-modal Volumetric Network (**AMVNet**), comprising the Slice-Group Compression Block (**SGCB**) and the Asymmetric Spatial Fusion Block (**ASFB**)**. A high-resolution vector PDF is also provided in [AMVNet.pdf](AMVNet.pdf).*
 
 ---
 
