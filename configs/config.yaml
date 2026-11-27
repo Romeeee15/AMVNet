@@ -1,0 +1,73 @@
+# ==============================================================================
+# AMVNet Central Configuration File
+# Edit ONLY this file to configure dataset paths, hardware, training,
+# evaluation, baselines, and visualization.
+# ==============================================================================
+
+experiment:
+  gpu_id: "0"
+  seed: 42
+  use_amp: true
+  num_workers: 4
+
+paths:
+  # Dataset roots (replace with your local paths)
+  octa500_root: "./data/OCTA-500"
+  gamma_root: "./data/GAMMA"
+
+  # Cache directory for resized uint8 B-scan volumes (speeds up multi-fold training)
+  cache_dir: "./cache"
+
+  # Optional local directory for offline pretrained backbone weights.
+  # Leave empty ("") if internet access is available and use_torchvision_pretrained is true.
+  pretrained_dir: "./pretrained"
+  convnext_tiny_weights: ""       # e.g. "./pretrained/convnext_tiny-983f1562.pth" or ""
+  use_torchvision_pretrained: true
+
+  # Output & checkpoint directories
+  output_root: "./outputs"
+  checkpoint_dir: "./checkpoints" # For standalone evaluation with released weights
+
+data:
+  num_slices: 256                 # L = 256 uniformly sampled original B-scans
+  group_size: 16                  # k = 16 slices per Slice Group -> N = 16 groups
+  img_h: 256
+  img_w: 256
+  folds: [0, 1, 2, 3, 4]          # Stratified 5-fold cross-validation
+
+model:
+  backbone: "convnext_tiny"       # convnext_tiny | convnext_small | resnet34
+  embed_dim: 256
+  num_heads: 4
+  dropout: 0.3
+  compression_mode: "sgcb"        # sgcb | mean | center3
+  fusion_mode: "asfb"             # OCTA-500: asfb | asfb_no_axial | concat | sym_diff | oct_only | octa_only
+  gamma_fusion_mode: "cv_asfb"    # GAMMA:    cv_asfb | concat | oct_only | cfp_only
+
+training:
+  epochs: 60
+  batch_size: 4
+  lr_backbone: 1.0e-4
+  lr_head: 5.0e-4
+  weight_decay: 1.0e-2
+  label_smoothing: 0.05
+  grad_clip: 1.0
+
+baselines:
+  enabled: true
+  epochs: 50
+  lr: 3.0e-4
+  weight_decay: 1.0e-2
+  models:
+    - "TwoStreamCNN"
+    - "TCMN"
+    - "MultiModalNet"
+    - "ResNet3D18"
+    - "R2Plus1D18"
+    - "DenseNet3D121"
+    - "MMTM"
+    - "SwinCrossAttn"
+
+visualization:
+  dpi: 300
+  format: "png"
