@@ -16,9 +16,10 @@ Official PyTorch implementation of **AMVNet** (*Asymmetric Multi-modal Volumetri
 
 ## Highlights
 
-- **Direct 3D B-scan Modeling**: Avoids fragile retinal layer segmentation and 2D *En-face* projection, eliminating *Segmentation & Projection Artifacts* while preserving *Retinal Layer Structure*.
-- **Adaptive Slice-Group Aggregation Block (ASAB)**: Resolves the *Volume Representation Trade-off* (*Inter-Slice Redundancy vs. Lesion Coverage*) via *Context-aware voxel-wise weighting*, *Modality-specific projection*, and zero-initialized *Residual Refinement*.
-- **Asymmetric Spatial Fusion Block (ASFB)**: Addresses *Structural-Vascular Asymmetry* via Stage 1 (*Anatomical Rectification*: *Structural Prior Mask* + *Z-Axis Cross-Attention*) and Stage 2 (*Selective Integration*), plus a cross-view generalization (`CrossViewASFB`) for unregistered 3D OCT + 2D CFP data.
+- **End-to-End 3D Multi-Modal Volumetric Framework**: **AMVNet** directly models spatially co-registered 3D OCT and OCTA volumes for retinal disease classification, avoiding error-prone retinal layer segmentation.
+- **Adaptive Slice-Group Aggregation Block (ASAB)**: Employs context-aware voxel-wise weighting and modality-specific projection to aggregate redundant B-scans into compact, discriminative representations.
+- **Asymmetric Spatial Fusion Block (ASFB)**: Leverages OCT-derived structural priors and depth-wise (Z-axis) cross-attention to refine vascular features before selective integration into structural representations, alongside a cross-view variant (`CrossViewASFB`) for unregistered 3D OCT + 2D CFP data.
+- **Comprehensive Validation**: Evaluated on both **OCTA-500** and **GAMMA** datasets, with quantitative results and interpretability visualizations demonstrating the effectiveness, efficiency, and cross-modality adaptability of AMVNet.
 
 ---
 
