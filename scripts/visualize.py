@@ -40,15 +40,10 @@ def _parse_mean(val_str: str) -> float:
 
 
 def _load_summary_records(output_root: str, dataset: str) -> pd.DataFrame:
-    frames = []
-    for sub, prefix in [(f"baselines_{dataset}", ""), (f"amvnet_{dataset}", "")]:
-        csv_path = os.path.join(output_root, sub, f"summary_{dataset}.csv")
-        if os.path.isfile(csv_path):
-            df = pd.read_csv(csv_path)
-            frames.append(df)
-    if not frames:
-        return pd.DataFrame()
-    return pd.concat(frames, ignore_index=True)
+    csv_path = os.path.join(output_root, f"amvnet_{dataset}", f"summary_{dataset}.csv")
+    if os.path.isfile(csv_path):
+        return pd.read_csv(csv_path)
+    return pd.DataFrame()
 
 
 def plot_metric_bar_chart(df: pd.DataFrame, metrics: List[str], out_path: str, title: str, dpi: int = 300):

@@ -3,32 +3,36 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-class SGCB(nn.Module):
+class ASAB(nn.Module):
     """
-    Slice-Group Compression Block (SGCB).
+    Adaptive Slice-Group Aggregation Block (ASAB).
     Resolves the Volume Representation Trade-off (Inter-Slice Redundancy vs. Lesion Coverage):
-      1. Inter-Slice Coherence Estimation: lightweight 3D conv branch predicting a voxel-wise
-         Coherence Map W_g in (0, 1) to suppress isolated speckle noise across k adjacent B-scans.
-      2. Modality-Differentiated Projection:
-           - OCT  (dense structure): [coherence-weighted mean, unweighted mean, inter-slice std]
-           - OCTA (sparse flow):     [gated MIP, coherence-weighted mean, temperature-scaled Softmax pool]
-      3. Residual Refinement: 3x3 Conv2D -> GN -> GELU -> 1x1 Conv2D (Zero-Init) with identity skip.
+      1. Context-aware voxel-wise weighting: lightweight 3D conv branch predicting voxel-wise
+         weights W_g in (0, 1) to suppress isolated speckle noise across k adjacent B-scans.
+      2. Modality-specific projection:
+           - OCT Branch  (dense structure): [weighted AvgPool, AvgPool, Std Pool] across k slices
+           - OCTA Branch (sparse flow):     [MaxPool, weighted AvgPool, Softmax Pool] on gated flow
+      3. Residual Refinement: 3x3 Conv2D -> GroupNorm -> GELU -> 1x1 Conv2D (Zero-Init) with identity skip.
     """
 
-    def __init__(self, group_size: int = 16, modality: str = "oct", mid_ch: int = 4):
+    def __init__(self, group_size: int = 16, modality: str = "oct", mid_ch: int = 4, use_weighting: bool = True):
         super().__init__()
         assert modality in ("oct", "octa")
         self.group_size = group_size
         self.modality = modality
+        self.use_weighting = use_weighting
 
-        # Inter-Slice Coherence Estimation -> Coherence Map W_g
-        self.coherence_estimator = nn.Sequential(
-            nn.Conv3d(1, mid_ch, kernel_size=3, padding=1, bias=False),
-            nn.GroupNorm(2, mid_ch),
-            nn.GELU(),
-            nn.Conv3d(mid_ch, 1, kernel_size=1, bias=True),
-            nn.Sigmoid(),
-        )
+        # Context-aware voxel-wise weighting -> W_g
+        if use_weighting:
+            self.voxel_weighting = nn.Sequential(
+                nn.Conv3d(1, mid_ch, kernel_size=3, padding=1, bias=False),
+                nn.GroupNorm(2, mid_ch),
+                nn.GELU(),
+                nn.Conv3d(mid_ch, 1, kernel_size=1, bias=True),
+                nn.Sigmoid(),
+            )
+        else:
+            self.voxel_weighting = None
 
         # Zero-initialized Residual Refinement
         self.residual_refine = nn.Sequential(
@@ -48,7 +52,7 @@ class SGCB(nn.Module):
         Args:
             vol: (B, L, H, W) float tensor in [0, 1]
         Returns:
-            compressed: (B * N, 3, H, W)
+            aggregated: (B * N, 3, H, W)
             num_groups: N = L // k
         """
         B, L, H, W = vol.shape
@@ -57,7 +61,7 @@ class SGCB(nn.Module):
         N = L // k
 
         x = vol.view(B * N, 1, k, H, W)
-        w_map = self.coherence_estimator(x)
+        w_map = self.voxel_weighting(x) if self.use_weighting else torch.ones_like(x)
 
         x_sq = x.squeeze(1)
         w_sq = w_map.squeeze(1)
@@ -81,7 +85,7 @@ class SGCB(nn.Module):
         return out, N
 
 
-class MeanGroupCompressor(nn.Module):
+class MeanGroupAggregator(nn.Module):
     """Ablation variant: unweighted mean pooling across each k-slice Slice Group."""
 
     def __init__(self, group_size: int = 16):

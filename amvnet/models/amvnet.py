@@ -5,8 +5,8 @@ import torch
 import torch.nn as nn
 import torchvision.models as tv_models
 
+from .asab import ASAB, Center3PassThrough, MeanGroupAggregator
 from .asfb import ASFB, ConcatFusion, SymmetricDiffFusion
-from .sgcb import SGCB, Center3PassThrough, MeanGroupCompressor
 
 
 def build_2d_encoder(
@@ -75,10 +75,10 @@ class GatedMILPooling(nn.Module):
 class AMVNet(nn.Module):
     """
     Asymmetric Multi-modal Volumetric Network (AMVNet) for 3D OCT + OCTA B-scan Classification:
-      1. Slice-Group Compression Block (SGCB)
+      1. Adaptive Slice-Group Aggregation Block (ASAB)
       2. Unshared Dual-Stream 2D Backbone (ConvNeXt-Tiny)
       3. Asymmetric Spatial Fusion Block (ASFB)
-      4. Volume-Level Gated MIL Pooling -> Classification Head
+      4. Volume-Level Gated MIL Pooling -> Classifier Head
     """
 
     def __init__(
@@ -91,27 +91,30 @@ class AMVNet(nn.Module):
         embed_dim: int = 256,
         num_heads: int = 4,
         dropout: float = 0.3,
-        compression_mode: str = "sgcb",
+        aggregation_mode: str = "asab",
         fusion_mode: str = "asfb",
     ):
         super().__init__()
-        self.compression_mode = compression_mode
+        self.aggregation_mode = aggregation_mode
         self.fusion_mode = fusion_mode
 
         self.register_buffer("im_mean", torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1))
         self.register_buffer("im_std", torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1))
 
-        if compression_mode == "sgcb":
-            self.oct_compressor = SGCB(group_size=group_size, modality="oct")
-            self.octa_compressor = SGCB(group_size=group_size, modality="octa")
-        elif compression_mode == "mean":
-            self.oct_compressor = MeanGroupCompressor(group_size=group_size)
-            self.octa_compressor = MeanGroupCompressor(group_size=group_size)
-        elif compression_mode == "center3":
-            self.oct_compressor = Center3PassThrough()
-            self.octa_compressor = Center3PassThrough()
+        if aggregation_mode == "asab":
+            self.oct_asab = ASAB(group_size=group_size, modality="oct", use_weighting=True)
+            self.octa_asab = ASAB(group_size=group_size, modality="octa", use_weighting=True)
+        elif aggregation_mode == "asab_no_weighting":
+            self.oct_asab = ASAB(group_size=group_size, modality="oct", use_weighting=False)
+            self.octa_asab = ASAB(group_size=group_size, modality="octa", use_weighting=False)
+        elif aggregation_mode == "mean":
+            self.oct_asab = MeanGroupAggregator(group_size=group_size)
+            self.octa_asab = MeanGroupAggregator(group_size=group_size)
+        elif aggregation_mode == "center3":
+            self.oct_asab = Center3PassThrough()
+            self.octa_asab = Center3PassThrough()
         else:
-            raise ValueError(f"Unknown compression_mode: {compression_mode}")
+            raise ValueError(f"Unknown aggregation_mode: {aggregation_mode}")
 
         self.use_oct = fusion_mode != "octa_only"
         self.use_octa = fusion_mode != "oct_only"
@@ -174,11 +177,11 @@ class AMVNet(nn.Module):
         N = None
 
         if self.use_oct:
-            oct_groups, N = self.oct_compressor(oct_vol)
+            oct_groups, N = self.oct_asab(oct_vol)
             f_oct = self.proj_oct(self.enc_oct(self._norm_img(oct_groups)))
 
         if self.use_octa:
-            octa_groups, N = self.octa_compressor(octa_vol)
+            octa_groups, N = self.octa_asab(octa_vol)
             f_octa = self.proj_octa(self.enc_octa(self._norm_img(octa_groups)))
 
         if self.fusion_mode == "oct_only":

@@ -55,21 +55,21 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     seed = int(cfg["experiment"]["seed"])
-    comp_mode = cfg["model"]["compression_mode"]
+    agg_mode = cfg["model"].get("aggregation_mode", cfg["model"].get("compression_mode", "asab"))
     if args.dataset == "octa500":
         fusion_mode = cfg["model"]["fusion_mode"]
         meta_df = load_octa500_metadata(cfg["paths"]["octa500_root"])
         splits = build_octa500_splits(meta_df, protocol=args.protocol, seed=seed)
         target_folds = [0] if args.protocol == "cross_fov_6to3" else cfg["data"]["folds"]
         class_names, num_classes, second_key, include_kappa = OCTA500_CLASS_NAMES, 4, "octa", False
-        default_ckpt = os.path.join(cfg["paths"]["output_root"], "amvnet_octa500", f"AMVNet_{args.protocol}_{comp_mode}_{fusion_mode}")
+        default_ckpt = os.path.join(cfg["paths"]["output_root"], "amvnet_octa500", f"AMVNet_{args.protocol}_{agg_mode}_{fusion_mode}")
     else:
         fusion_mode = cfg["model"]["gamma_fusion_mode"]
         meta_df = load_gamma_metadata(cfg["paths"]["gamma_root"])
         splits = build_gamma_splits(meta_df, n_splits=5, seed=seed)
         target_folds = cfg["data"]["folds"]
         class_names, num_classes, second_key, include_kappa = GAMMA_CLASS_NAMES, 3, "cfp", True
-        default_ckpt = os.path.join(cfg["paths"]["output_root"], "amvnet_gamma", f"AMVNet_5fold_{comp_mode}_{fusion_mode}")
+        default_ckpt = os.path.join(cfg["paths"]["output_root"], "amvnet_gamma", f"AMVNet_5fold_{agg_mode}_{fusion_mode}")
 
     ckpt_dir = args.ckpt_dir or (default_ckpt if os.path.isdir(default_ckpt) else cfg["paths"]["checkpoint_dir"])
     out_dir = args.out_dir or os.path.join(cfg["paths"]["output_root"], f"eval_{args.dataset}")
@@ -83,7 +83,7 @@ def main():
         ds_cls = OCTA500BscanDataset if args.dataset == "octa500" else GAMMADataset
         val_ds = ds_cls(
             val_df, num_slices=cfg["data"]["num_slices"], img_h=cfg["data"]["img_h"], img_w=cfg["data"]["img_w"],
-            compression_mode=comp_mode, is_train=False, cache_dir=cfg["paths"]["cache_dir"],
+            compression_mode=agg_mode, is_train=False, cache_dir=cfg["paths"]["cache_dir"],
         )
         val_loader = DataLoader(val_ds, batch_size=int(cfg["training"]["batch_size"]), shuffle=False, num_workers=int(cfg["experiment"]["num_workers"]))
 
@@ -97,7 +97,7 @@ def main():
             embed_dim=int(cfg["model"]["embed_dim"]),
             num_heads=int(cfg["model"]["num_heads"]),
             dropout=float(cfg["model"]["dropout"]),
-            compression_mode=comp_mode,
+            aggregation_mode=agg_mode,
             fusion_mode=fusion_mode,
         ).to(device)
 

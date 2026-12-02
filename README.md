@@ -10,16 +10,15 @@ Official PyTorch implementation of **AMVNet** (*Asymmetric Multi-modal Volumetri
   <img src="assets/AMVNet_architecture.png" alt="AMVNet Overall Architecture" width="95%" />
 </p>
 
-*Figure: Overview of the Asymmetric Multi-modal Volumetric Network (**AMVNet**), comprising the Slice-Group Compression Block (**SGCB**), the Asymmetric Spatial Fusion Block (**ASFB**), and volume-level **Gated MIL Pooling**. A high-resolution vector PDF is also provided in [AMVNet.pdf](AMVNet.pdf).*
+*Figure: Overview of the Asymmetric Multi-modal Volumetric Network (**AMVNet**), comprising the Adaptive Slice-Group Aggregation Block (**ASAB**) and the Asymmetric Spatial Fusion Block (**ASFB**). A high-resolution vector PDF is also provided in [AMVNet.pdf](AMVNet.pdf).*
 
 ---
 
 ## Highlights
 
 - **Direct 3D B-scan Modeling**: Avoids fragile retinal layer segmentation and 2D *En-face* projection, eliminating *Segmentation & Projection Artifacts* while preserving *Retinal Layer Structure*.
-- **Slice-Group Compression Block (SGCB)**: Resolves the *Volume Representation Trade-off* (*Inter-Slice Redundancy vs. Lesion Coverage*) via *Inter-Slice Coherence Estimation*, *Modality-Differentiated Projection*, and zero-initialized *Residual Refinement*.
-- **Asymmetric Spatial Fusion Block (ASFB)**: Addresses *Structural-Vascular Asymmetry* via Stage 1 (*Anatomical Rectification*: *Structural Prior Mask* + *Z-Axis Cross-Attention*) and Stage 2 (*Selective Vascular Injection*), plus a cross-view generalization (`CrossViewASFB`) for unregistered 3D OCT + 2D CFP data.
-- **Reproducible Benchmark Suite**: Includes standardized input adapters for 8 open-source baseline models (`TwoStreamCNN`, `TCMN`, `MultiModalNet`, `ResNet3D18`, `R2Plus1D18`, `DenseNet3D121`, `MMTM`, `SwinCrossAttn`) under identical 5-fold cross-validation protocols.
+- **Adaptive Slice-Group Aggregation Block (ASAB)**: Resolves the *Volume Representation Trade-off* (*Inter-Slice Redundancy vs. Lesion Coverage*) via *Context-aware voxel-wise weighting*, *Modality-specific projection*, and zero-initialized *Residual Refinement*.
+- **Asymmetric Spatial Fusion Block (ASFB)**: Addresses *Structural-Vascular Asymmetry* via Stage 1 (*Anatomical Rectification*: *Structural Prior Mask* + *Z-Axis Cross-Attention*) and Stage 2 (*Selective Integration*), plus a cross-view generalization (`CrossViewASFB`) for unregistered 3D OCT + 2D CFP data.
 
 ---
 
@@ -27,22 +26,23 @@ Official PyTorch implementation of **AMVNet** (*Asymmetric Multi-modal Volumetri
 
 ```text
 AMVNet/
+├── assets/
+│   └── AMVNet_architecture.png  # High-resolution architecture diagram
 ├── configs/
 │   └── config.yaml              # Single central configuration for all paths & hyperparameters
 ├── amvnet/
 │   ├── data/                    # OCTA-500 (3D OCT + 3D OCTA) & GAMMA (3D OCT + 2D CFP) loaders
 │   ├── models/
-│   │   ├── sgcb.py              # Slice-Group Compression Block (SGCB) & ablation variants
+│   │   ├── asab.py              # Adaptive Slice-Group Aggregation Block (ASAB) & ablation variants
 │   │   ├── asfb.py              # Asymmetric Spatial Fusion Block (ASFB) & ablation variants
 │   │   ├── amvnet.py            # Full AMVNet with Gated MIL Pooling
 │   │   └── amvnet_gamma.py      # AMVNetGamma with CrossViewASFB
-│   ├── baselines/               # 8 open-source baselines x 2 datasets (16 adapted models)
 │   └── utils/                   # Config loader, deterministic seeding, unified metrics
 ├── scripts/
 │   ├── train.py                 # AMVNet training (5-fold CV, Cross-FOV, ablations)
-│   ├── train_baselines.py       # Adapted open-source baselines training
 │   ├── evaluate.py              # Standalone evaluation script
 │   └── visualize.py             # Bar charts, multi-metric radar charts & confusion matrices
+├── AMVNet.pdf                   # Vector architecture figure
 └── run_all.sh                   # One-click full pipeline script
 ```
 
@@ -79,11 +79,11 @@ Expected dataset layouts:
 ## Quick Start (One-Click Pipeline)
 
 ```bash
-# Run the complete pipeline (AMVNet + 8 adapted baselines + evaluation + visualization)
+# Run the complete AMVNet pipeline (Train -> Evaluate -> Visualize)
 bash run_all.sh
 
-# Train, evaluate, and visualize AMVNet only
-bash run_all.sh amvnet
+# Train AMVNet only (OCTA-500 & GAMMA 5-fold CV)
+bash run_all.sh train
 
 # Evaluate released checkpoints and generate figures
 bash run_all.sh eval
@@ -92,11 +92,14 @@ bash run_all.sh eval
 bash run_all.sh visualize
 ```
 
-### Ablation Examples
+### Ablation & Generalization Examples
 
 ```bash
-# w/o SGCB (Mean pooling)
-python3 scripts/train.py --config configs/config.yaml --dataset octa500 --compression_mode mean --exp_name AMVNet_wo_SGCB_Mean
+# w/o Context-aware voxel-wise weighting (W_g = 1)
+python3 scripts/train.py --config configs/config.yaml --dataset octa500 --aggregation_mode asab_no_weighting --exp_name AMVNet_wo_Weighting
+
+# w/o ASAB (Mean pooling)
+python3 scripts/train.py --config configs/config.yaml --dataset octa500 --aggregation_mode mean --exp_name AMVNet_wo_ASAB_Mean
 
 # w/o ASFB (Concatenation)
 python3 scripts/train.py --config configs/config.yaml --dataset octa500 --fusion_mode concat --exp_name AMVNet_wo_ASFB_Concat

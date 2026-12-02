@@ -36,7 +36,7 @@ def parse_args():
     parser.add_argument("--dataset", type=str, required=True, choices=["octa500", "gamma"])
     parser.add_argument("--protocol", type=str, default="5fold", choices=["5fold", "cross_fov_6to3"])
     parser.add_argument("--exp_name", type=str, default="")
-    parser.add_argument("--compression_mode", type=str, default="", choices=["", "sgcb", "mean", "center3"])
+    parser.add_argument("--aggregation_mode", type=str, default="", choices=["", "asab", "asab_no_weighting", "mean", "center3"])
     parser.add_argument("--fusion_mode", type=str, default="")
     parser.add_argument("--epochs", type=int, default=0)
     parser.add_argument("--batch_size", type=int, default=0)
@@ -164,7 +164,7 @@ def main():
     os.environ.setdefault("CUDA_VISIBLE_DEVICES", str(cfg["experiment"]["gpu_id"]))
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    comp_mode = args.compression_mode or cfg["model"]["compression_mode"]
+    agg_mode = args.aggregation_mode or cfg["model"].get("aggregation_mode", cfg["model"].get("compression_mode", "asab"))
     if args.dataset == "octa500":
         fusion_mode = args.fusion_mode or cfg["model"]["fusion_mode"]
         data_root = cfg["paths"]["octa500_root"]
@@ -178,7 +178,7 @@ def main():
 
     epochs = args.epochs if args.epochs > 0 else int(cfg["training"]["epochs"])
     batch_size = args.batch_size if args.batch_size > 0 else int(cfg["training"]["batch_size"])
-    exp_name = args.exp_name or f"AMVNet_{args.protocol}_{comp_mode}_{fusion_mode}"
+    exp_name = args.exp_name or f"AMVNet_{args.protocol}_{agg_mode}_{fusion_mode}"
 
     parent_out = os.path.join(cfg["paths"]["output_root"], f"amvnet_{args.dataset}")
     exp_dir = os.path.join(parent_out, exp_name)
@@ -212,11 +212,11 @@ def main():
         ds_cls = OCTA500BscanDataset if args.dataset == "octa500" else GAMMADataset
         train_ds = ds_cls(
             train_df, num_slices=cfg["data"]["num_slices"], img_h=cfg["data"]["img_h"], img_w=cfg["data"]["img_w"],
-            compression_mode=comp_mode, is_train=True, cache_dir=cfg["paths"]["cache_dir"],
+            compression_mode=agg_mode, is_train=True, cache_dir=cfg["paths"]["cache_dir"],
         )
         val_ds = ds_cls(
             val_df, num_slices=cfg["data"]["num_slices"], img_h=cfg["data"]["img_h"], img_w=cfg["data"]["img_w"],
-            compression_mode=comp_mode, is_train=False, cache_dir=cfg["paths"]["cache_dir"],
+            compression_mode=agg_mode, is_train=False, cache_dir=cfg["paths"]["cache_dir"],
         )
 
         nw = int(cfg["experiment"]["num_workers"])
@@ -237,7 +237,7 @@ def main():
             embed_dim=int(cfg["model"]["embed_dim"]),
             num_heads=int(cfg["model"]["num_heads"]),
             dropout=float(cfg["model"]["dropout"]),
-            compression_mode=comp_mode,
+            aggregation_mode=agg_mode,
             fusion_mode=fusion_mode,
         ).to(device)
 

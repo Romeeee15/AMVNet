@@ -4,7 +4,7 @@ import torch
 import torch.nn as nn
 
 from .amvnet import GatedMILPooling, build_2d_encoder
-from .sgcb import SGCB, Center3PassThrough, MeanGroupCompressor
+from .asab import ASAB, Center3PassThrough, MeanGroupAggregator
 
 
 class CrossViewASFB(nn.Module):
@@ -75,11 +75,11 @@ class AMVNetGamma(nn.Module):
         embed_dim: int = 256,
         num_heads: int = 4,
         dropout: float = 0.3,
-        compression_mode: str = "sgcb",
+        aggregation_mode: str = "asab",
         fusion_mode: str = "cv_asfb",
     ):
         super().__init__()
-        self.compression_mode = compression_mode
+        self.aggregation_mode = aggregation_mode
         self.fusion_mode = fusion_mode
         self.use_oct = fusion_mode != "cfp_only"
         self.use_cfp = fusion_mode != "oct_only"
@@ -88,14 +88,16 @@ class AMVNetGamma(nn.Module):
         self.register_buffer("im_std", torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1))
 
         if self.use_oct:
-            if compression_mode == "sgcb":
-                self.oct_compressor = SGCB(group_size=group_size, modality="oct")
-            elif compression_mode == "mean":
-                self.oct_compressor = MeanGroupCompressor(group_size=group_size)
-            elif compression_mode == "center3":
-                self.oct_compressor = Center3PassThrough()
+            if aggregation_mode == "asab":
+                self.oct_asab = ASAB(group_size=group_size, modality="oct", use_weighting=True)
+            elif aggregation_mode == "asab_no_weighting":
+                self.oct_asab = ASAB(group_size=group_size, modality="oct", use_weighting=False)
+            elif aggregation_mode == "mean":
+                self.oct_asab = MeanGroupAggregator(group_size=group_size)
+            elif aggregation_mode == "center3":
+                self.oct_asab = Center3PassThrough()
             else:
-                raise ValueError(f"Unknown compression_mode: {compression_mode}")
+                raise ValueError(f"Unknown aggregation_mode: {aggregation_mode}")
 
             self.enc_oct, feat_ch = build_2d_encoder(backbone, pretrained_path, use_torchvision_pretrained)
             self.proj_oct = nn.Sequential(
@@ -158,7 +160,7 @@ class AMVNetGamma(nn.Module):
             cfp_tokens = f_cfp_map.flatten(2).transpose(1, 2)
 
         if self.use_oct:
-            oct_groups, N = self.oct_compressor(oct_vol)
+            oct_groups, N = self.oct_asab(oct_vol)
             f_oct_map = self.proj_oct(self.enc_oct(self._norm_img(oct_groups)))
             oct_group_vecs = self.spatial_gap(f_oct_map).flatten(1).view(B, N, -1)
 

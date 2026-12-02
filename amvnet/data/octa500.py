@@ -97,7 +97,7 @@ class OCTA500BscanDataset(Dataset):
         num_slices: int = 256,
         img_h: int = 256,
         img_w: int = 256,
-        compression_mode: str = "sgcb",
+        compression_mode: str = "asab",
         is_train: bool = True,
         cache_dir: Optional[str] = None,
     ):

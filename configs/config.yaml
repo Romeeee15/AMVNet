@@ -1,7 +1,7 @@
 # ==============================================================================
 # AMVNet Central Configuration File
 # Edit ONLY this file to configure dataset paths, hardware, training,
-# evaluation, baselines, and visualization.
+# evaluation, and visualization.
 # ==============================================================================
 
 experiment:
@@ -18,9 +18,8 @@ paths:
   # Cache directory for resized uint8 B-scan volumes (speeds up multi-fold training)
   cache_dir: "./cache"
 
-  # Optional local directory for offline pretrained backbone weights.
+  # Optional local path to offline ConvNeXt-Tiny weights.
   # Leave empty ("") if internet access is available and use_torchvision_pretrained is true.
-  pretrained_dir: "./pretrained"
   convnext_tiny_weights: ""       # e.g. "./pretrained/convnext_tiny-983f1562.pth" or ""
   use_torchvision_pretrained: true
 
@@ -40,7 +39,7 @@ model:
   embed_dim: 256
   num_heads: 4
   dropout: 0.3
-  compression_mode: "sgcb"        # sgcb | mean | center3
+  aggregation_mode: "asab"        # asab | asab_no_weighting | mean | center3
   fusion_mode: "asfb"             # OCTA-500: asfb | asfb_no_axial | concat | sym_diff | oct_only | octa_only
   gamma_fusion_mode: "cv_asfb"    # GAMMA:    cv_asfb | concat | oct_only | cfp_only
 
@@ -52,21 +51,6 @@ training:
   weight_decay: 1.0e-2
   label_smoothing: 0.05
   grad_clip: 1.0
-
-baselines:
-  enabled: true
-  epochs: 50
-  lr: 3.0e-4
-  weight_decay: 1.0e-2
-  models:
-    - "TwoStreamCNN"
-    - "TCMN"
-    - "MultiModalNet"
-    - "ResNet3D18"
-    - "R2Plus1D18"
-    - "DenseNet3D121"
-    - "MMTM"
-    - "SwinCrossAttn"
 
 visualization:
   dpi: 300

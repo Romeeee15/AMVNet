@@ -70,7 +70,7 @@ class ASFB(nn.Module):
       - Stage 1 (OCT -> OCTA, Anatomical Rectification):
           1) Structural Prior Mask M_anat modulates sparse OCTA: (0.5 + M_anat) * F_OCTA
           2) Z-Axis Cross-Attention suppresses downward Projection Artifacts along depth axis Z
-      - Stage 2 (OCTA -> OCT, Selective Vascular Injection):
+      - Stage 2 (OCTA -> OCT, Selective Integration):
           F_fuse = GN(F_OCT + gamma * (S_flow * phi(F_OCTA_rect)))
     """
 
