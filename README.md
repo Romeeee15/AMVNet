@@ -1,6 +1,6 @@
 # AMVNet: Asymmetric Multi-modal Volumetric Network for 3D OCT/OCTA Retinal Disease Classification
 
-Official PyTorch implementation of **AMVNet** (*Asymmetric Multi-modal Volumetric Network*), an end-to-end, segmentation-free **3D B-scan Modeling** framework for multi-modal retinal disease classification on **OCTA-500** and **GAMMA**.
+Official PyTorch implementation of **AMVNet** (*Asymmetric Multi-modal Volumetric Network*), an end-to-end **3D multi-modal modeling framework** for retinal disease classification on **OCTA-500** and **GAMMA**.
 
 ---
 
